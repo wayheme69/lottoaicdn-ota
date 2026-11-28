@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-28T02:56:34Z",
+ "updated": "2026-11-28T13:34:00Z",
  "six49": {
   "draws": [
    {
@@ -194,6 +194,20 @@
  "lmax": {
   "draws": [
    {
+    "date": "2026-11-27",
+    "drawNbr": 1291,
+    "numbers": [
+     5,
+     9,
+     10,
+     20,
+     25,
+     34,
+     45
+    ],
+    "bonus": 32
+   },
+   {
     "date": "2026-11-24",
     "drawNbr": 1290,
     "numbers": [
@@ -346,26 +360,12 @@
      34
     ],
     "bonus": 38
-   },
-   {
-    "date": "2026-10-16",
-    "drawNbr": 1279,
-    "numbers": [
-     1,
-     11,
-     13,
-     36,
-     41,
-     43,
-     51
-    ],
-    "bonus": 52
    }
   ],
   "next": {
    "date": "2026-12-01",
-   "jackpot_cad": 40000000,
-   "maxplusCount": 40
+   "jackpot_cad": 50000000,
+   "maxplusCount": 50
   }
  }
 }
