@@ -1,7 +1,22 @@
 {
- "updated": "2026-11-29T03:14:47Z",
+ "updated": "2026-11-29T13:44:56Z",
  "six49": {
   "draws": [
+   {
+    "date": "2026-11-28",
+    "drawNbr": 4472,
+    "numbers": [
+     9,
+     15,
+     19,
+     22,
+     37,
+     46
+    ],
+    "bonus": 14,
+    "goldBallTicket": "68732880-05",
+    "goldBallDrawn": false
+   },
    {
     "date": "2026-11-25",
     "drawNbr": 4471,
@@ -166,29 +181,14 @@
     "bonus": 47,
     "goldBallTicket": "56477432-04",
     "goldBallDrawn": false
-   },
-   {
-    "date": "2026-10-17",
-    "drawNbr": 4460,
-    "numbers": [
-     5,
-     22,
-     23,
-     26,
-     29,
-     37
-    ],
-    "bonus": 48,
-    "goldBallTicket": "55953864-01",
-    "goldBallDrawn": false
    }
   ],
   "next": {
    "date": "2026-12-02",
    "jackpot_cad": 5000000,
-   "goldBallJackpot_cad": 12000000,
+   "goldBallJackpot_cad": 14000000,
    "goldBallsRemaining": 1,
-   "whiteBallsRemaining": 28
+   "whiteBallsRemaining": 27
   }
  },
  "lmax": {
