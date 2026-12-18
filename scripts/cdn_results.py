@@ -21,6 +21,8 @@ import json, os, re, subprocess, sys, time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+import cdn_ll
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT, ARCH = ROOT / "cdn_results.json", ROOT / "cdn_archive.json"
 KEEP, ARCH_FROM = 30, "2025-01-01"
@@ -118,7 +120,56 @@ def wclc(game):
     return out
 
 
+def build_ll(game, arch):
+    """PlayNow muet (depuis le 06/12/2026) : archive publiée + nouveaux tirages de lottolore recoupés (cdn_ll.py).
+    Le n° de tirage officiel est celui du tirage précédent + 1 (un tirage par date, sans trou)."""
+    g = GAMES[game]
+    today = cdn_ll.today_ca()
+    rows = {d["date"]: dict(d) for d in arch.get(game, [])}
+    if not rows:
+        raise SystemExit(f"{game} : archive vide, impossible de numéroter les tirages")
+    got, nx, agreed = cdn_ll.checked(game)
+    last = max(rows)
+    for ds in sorted(got):
+        d = got[ds]
+        if ds in rows:
+            cur = rows[ds]
+            if (cur["numbers"], cur["bonus"]) != (d["numbers"], d["bonus"]):
+                raise SystemExit(f"{game} {ds} : lottolore {d['numbers']}+{d['bonus']} ≠ tirage déjà publié")
+            if cur.get("payouts") is None and d["payouts"] is not None:      # lots publiés après coup
+                cur["payouts"], cur["winners"] = d["payouts"], d["winners"]
+            if "goldBall" in d and "goldBall" not in cur:
+                cur["goldBall"] = d["goldBall"]
+        elif ds > last:
+            exp = date.fromisoformat(last) + timedelta(days=1)
+            while exp.weekday() not in g["wd"]:
+                exp += timedelta(days=1)
+            if date.fromisoformat(ds) > exp + timedelta(days=2):
+                raise SystemExit(f"{game} : tirage du {exp} introuvable chez lottolore (suivant : {ds})")
+            row = dict(date=ds, draw=rows[last]["draw"] + 1, numbers=d["numbers"], bonus=d["bonus"],
+                       payouts=d["payouts"], winners=d["winners"])
+            if "goldBall" in d:
+                row["goldBall"] = d["goldBall"]
+            check(game, row)
+            rows[ds] = row
+            last = ds
+    out = sorted(rows.values(), key=lambda d: d["date"], reverse=True)[:KEEP]
+    if len(out) < KEEP:
+        raise SystemExit(f"{game} : seulement {len(out)} tirages trouvés")
+    for a, b in zip(out, out[1:]):
+        if a["draw"] != b["draw"] + 1 or a["date"] <= b["date"]:
+            raise SystemExit(f"{game} : suite cassée {b['draw']} ({b['date']}) → {a['draw']} ({a['date']})")
+    if (today - date.fromisoformat(out[0]["date"])).days > 6:
+        raise SystemExit(f"{game} : dernier tirage {out[0]['date']} trop ancien")
+    print(f"{game} : {len(out)} tirages ({out[-1]['draw']}–{out[0]['draw']}), source lottolore, {agreed} recoupés",
+          file=sys.stderr)
+    nxt = {"date": nx["date"] if nx else None, "jackpot": float(nx["jackpot"]) if nx else None}
+    return out, nxt
+
+
 def build(game, arch):
+    if pn(f"/services2/lotto/jackpot/{game}", tries=1) is None:
+        return build_ll(game, arch)
     g = GAMES[game]
     today = datetime.now(timezone(timedelta(hours=-5))).date()
     have = {d["date"]: d for d in arch.get(game, [])}
