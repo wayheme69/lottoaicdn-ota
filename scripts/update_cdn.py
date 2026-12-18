@@ -25,6 +25,8 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone, date
 
+import cdn_ll
+
 PN_HOST = "www.playnow.com"
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"
 WCLC = {"six49": "https://www.wclc.com/winning-numbers/lotto-649-extra.htm",
@@ -74,6 +76,8 @@ def valid(game, d, nums, bonus):
 def fetch_pn(game, known_dates):
     """Tirages depuis PlayNow pour les ~15 derniers jours + jackpot/next."""
     jp = pn_json(f"/services2/lotto/jackpot/{game}")
+    if jp is None:        # 06/12/2026 : l'API ne répond plus en JSON → inutile d'interroger 16 jours
+        return [], None
     draws = []
     today = date.today()
     for back in range(0, 16):
@@ -163,6 +167,34 @@ def fetch_wclc(game):
     return draws
 
 
+# --------------------------- lottolore (remplacement, 18/12/2026) ---------------------------
+
+def fetch_ll(game):
+    """Tirages + prochain d'après lottolore, recoupés avec un 2e site (voir cdn_ll.py).
+    drawNbr=0 : backfill_drawnbr() calcule le n° officiel à partir du dernier connu."""
+    got, nx, agreed = cdn_ll.checked(game)
+    print(f"  {game}: lottolore {len(got)} tirages, {agreed} recoupés", file=sys.stderr)
+    draws = []
+    for d in got.values():
+        row = {"date": d["date"], "drawNbr": 0, "numbers": d["numbers"], "bonus": d["bonus"]}
+        gb = d.get("goldBall")
+        if gb:
+            row["goldBallTicket"], row["goldBallDrawn"] = gb["ticket"], gb["gold"]
+        draws.append(row)
+    nxt = None
+    if nx:
+        nxt = {"date": nx["date"], "jackpot_cad": int(nx["jackpot"])}
+        if game == "six49":
+            gj = int(nx.get("goldBallJackpot") or 0)
+            if gj >= 10_000_000:
+                # Gold Ball : 10 M$ au départ, +2 M$ et une boule blanche en moins (sur 29) à chaque tirage
+                nxt.update(goldBallJackpot_cad=gj, goldBallsRemaining=1,
+                           whiteBallsRemaining=max(29 - (gj - 10_000_000) // 2_000_000, 0))
+        else:
+            nxt["maxplusCount"] = int(nx["jackpot"] // 1_000_000)   # 1 tirage MaxPlus par million de gros lot
+    return draws, nxt
+
+
 # --------------------------- Assemblage ---------------------------
 
 DRAW_WD = {"six49": (2, 5), "lmax": (1, 4)}  # mer/sam · mar/ven (Python Mon=0)
@@ -218,8 +250,8 @@ for game in ("six49", "lmax"):
     known = {r["date"] for r in (old.get(game) or {}).get("draws", [])}
     draws, nxt = fetch_pn(game, set())
     if not draws and not nxt:
-        print(f"  {game}: PlayNow KO -> fallback WCLC", file=sys.stderr)
-        draws = fetch_wclc(game)
+        print(f"  {game}: PlayNow KO -> lottolore", file=sys.stderr)
+        draws, nxt = fetch_ll(game)
         if not draws and not (old.get(game) or {}).get("draws"):
             raise SystemExit(f"{game}: toutes les sources ont échoué")
     merged = backfill_drawnbr(game, merge((old.get(game) or {}).get("draws"), draws))
